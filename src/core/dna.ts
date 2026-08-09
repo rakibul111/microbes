@@ -1,5 +1,5 @@
 import { RNG } from "./seed";
-import { palettes } from "./palette";
+import { palettes } from "./palettes";
 
 export interface DNA {
 	seed: number;

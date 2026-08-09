@@ -6,7 +6,7 @@ const canvas = document.createElement("canvas");
 
 document.body.appendChild(canvas);
 
-function resizeCanvas() {
+function resize() {
 	const size = Math.min(window.innerWidth, window.innerHeight);
 
 	const dpr = Math.min(window.devicePixelRatio, 2);
@@ -20,9 +20,9 @@ function resizeCanvas() {
 	canvas.style.height = `${size}px`;
 }
 
-resizeCanvas();
+resize();
 
-window.addEventListener("resize", resizeCanvas);
+window.addEventListener("resize", resize);
 
 const renderer = new Renderer(canvas);
 
