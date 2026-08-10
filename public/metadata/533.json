@@ -1,0 +1,51 @@
+{
+  "name": "Fermented Culture #533",
+  "description": "A living generative ecosystem inspired by microorganisms inhabiting fermented fruit. Every specimen is generated from a unique biological combination and rendered through an evolving microscopic simulation.",
+  "image": "ipfs://REPLACE_AFTER_UPLOAD/533.html",
+  "animation_url": "ipfs://REPLACE_AFTER_UPLOAD/533.html",
+  "tokenId": 533,
+  "artSeed": 2532328152,
+  "palette": {
+    "name": "Purple Ferment",
+    "colors": [
+      "#5A189A",
+      "#7B2CBF",
+      "#C77DFF",
+      "#E0AAFF"
+    ]
+  },
+  "attributes": [
+    {
+      "trait_type": "Fruit",
+      "value": "Mango"
+    },
+    {
+      "trait_type": "Culture Medium",
+      "value": "Acidic Pulp"
+    },
+    {
+      "trait_type": "Environment",
+      "value": "Warm & Dry"
+    },
+    {
+      "trait_type": "Temperature",
+      "value": "12°C"
+    },
+    {
+      "trait_type": "Humidity",
+      "value": "95%"
+    },
+    {
+      "trait_type": "Species",
+      "value": "Wild Microbiome"
+    },
+    {
+      "trait_type": "Palette",
+      "value": "Purple Ferment"
+    },
+    {
+      "trait_type": "Color Count",
+      "value": 4
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "name": "Fermented Culture #105",
+  "description": "A living generative ecosystem inspired by microorganisms inhabiting fermented fruit. Every specimen is generated from a unique biological combination and rendered through an evolving microscopic simulation.",
+  "image": "ipfs://REPLACE_AFTER_UPLOAD/105.html",
+  "animation_url": "ipfs://REPLACE_AFTER_UPLOAD/105.html",
+  "tokenId": 105,
+  "artSeed": 1854354597,
+  "palette": {
+    "name": "Golden Ferment",
+    "colors": [
+      "#99582A",
+      "#BB9457",
+      "#F7EDE2",
+      "#DDA15E"
+    ]
+  },
+  "attributes": [
+    {
+      "trait_type": "Fruit",
+      "value": "Strawberry"
+    },
+    {
+      "trait_type": "Culture Medium",
+      "value": "Acidic Pulp"
+    },
+    {
+      "trait_type": "Environment",
+      "value": "Dark Cellar"
+    },
+    {
+      "trait_type": "Temperature",
+      "value": "24°C"
+    },
+    {
+      "trait_type": "Humidity",
+      "value": "65%"
+    },
+    {
+      "trait_type": "Species",
+      "value": "Lactobacillus"
+    },
+    {
+      "trait_type": "Palette",
+      "value": "Golden Ferment"
+    },
+    {
+      "trait_type": "Color Count",
+      "value": 4
+    }
+  ]
+}

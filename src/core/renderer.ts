@@ -1,245 +1,328 @@
 import { RNG } from "./seed";
-
-import { type Organism, type OrganismType } from "./organism";
-
-import { generateTraits } from "./traitGenerator";
-
-import { createBiology, type Biology } from "./biology";
-
-const TOKEN_ID = 1;
+import type { TokenTraits } from "./token";
+import type { Organism, OrganismType, MicroParticle, Colony } from "./organism";
 
 const MAX_ORGANISMS = 260;
+const MICRO_PARTICLES = 350;
 
 export class Renderer {
 	private ctx: CanvasRenderingContext2D;
-
 	private rng: RNG;
 
-	private biology: Biology;
-
 	private organisms: Organism[] = [];
+	private particles: MicroParticle[] = [];
+	private colonies: Colony[] = [];
 
-	private nextId = 0;
+	private nextOrganismId = 0;
 
 	private previousTime = 0;
-
 	private elapsed = 0;
 
-	constructor(private canvas: HTMLCanvasElement) {
-		const context = canvas.getContext("2d");
+	private destroyed = false;
 
-		if (!context) {
-			throw new Error("Canvas 2D is unavailable.");
+	constructor(
+		private canvas: HTMLCanvasElement,
+		private traits: TokenTraits,
+	) {
+		const ctx = canvas.getContext("2d");
+
+		if (!ctx) {
+			throw new Error("Unable to create 2D canvas context.");
 		}
 
-		this.ctx = context;
+		this.ctx = ctx;
 
-		const traits = generateTraits(TOKEN_ID);
-
-		/*
-    Use the NFT-specific art seed.
-
-    This makes the initial artwork
-    deterministic for this token.
-    */
 		this.rng = new RNG(traits.artSeed);
 
-		this.biology = createBiology(traits);
-
-		console.table({
-			Token: traits.tokenId,
-
-			Fruit: traits.fruit,
-
-			"Culture Medium": traits.cultureMedium,
-
-			Environment: traits.environment,
-
-			Temperature: `${traits.temperature}°C`,
-
-			Humidity: `${traits.humidity}%`,
-
-			Species: traits.species,
-
-			"Fermentation Age": `${traits.fermentationAge} days`,
-
-			Palette: this.biology.paletteName,
-		});
-
-		this.createInitialColony();
+		this.createColonies();
+		this.createInitialOrganisms();
+		this.createMicroParticles();
 	}
 
+	// =========================================================
+	// PUBLIC
+	// =========================================================
+
 	public start() {
+		this.destroyed = false;
+		this.previousTime = 0;
+
 		requestAnimationFrame(this.animate);
 	}
 
-	/*
-  Create clustered colonies.
-
-  The number of organisms comes
-  from the NFT biology.
-  */
-	private createInitialColony() {
-		const colonyCount = Math.max(
-			5,
-			Math.round(this.biology.organismCount / 14),
-		);
-
-		const membersPerColony = Math.max(
-			5,
-			Math.ceil(this.biology.organismCount / colonyCount),
-		);
-
-		for (let colony = 0; colony < colonyCount; colony++) {
-			const centerX = this.rng.range(
-				this.canvas.width * 0.15,
-
-				this.canvas.width * 0.85,
-			);
-
-			const centerY = this.rng.range(
-				this.canvas.height * 0.15,
-
-				this.canvas.height * 0.85,
-			);
-
-			for (let i = 0; i < membersPerColony; i++) {
-				if (this.organisms.length >= MAX_ORGANISMS) {
-					return;
-				}
-
-				const angle = this.rng.range(0, Math.PI * 2);
-
-				/*
-        Square root distribution
-        makes the colony denser
-        near its center.
-        */
-				const distance = Math.sqrt(this.rng.next()) * this.rng.range(50, 150);
-
-				this.organisms.push(
-					this.createOrganism(
-						centerX + Math.cos(angle) * distance,
-
-						centerY + Math.sin(angle) * distance,
-
-						0,
-					),
-				);
-			}
-		}
+	public destroy() {
+		this.destroyed = true;
 	}
 
-	private createOrganism(
-		x: number,
-		y: number,
-		generation: number,
-		parent?: Organism,
-	): Organism {
-		let type: OrganismType;
-
-		if (parent) {
-			type = parent.type;
-		} else {
-			const roll = this.rng.next();
-
-			if (roll < this.biology.blobProbability) {
-				type = "blob";
-			} else if (
-				roll <
-				this.biology.blobProbability + this.biology.capsuleProbability
-			) {
-				type = "capsule";
-			} else {
-				type = "cell";
-			}
-		}
-
-		const radius = parent
-			? parent.radius * this.rng.range(0.48, 0.58)
-			: this.rng.range(6, 15);
-
-		const color = parent ? parent.color : this.rng.pick(this.biology.colors);
-
-		return {
-			id: this.nextId++,
-
-			x,
-
-			y,
-
-			vx: parent
-				? parent.vx + this.rng.range(-0.03, 0.03)
-				: this.rng.range(-0.015, 0.015),
-
-			vy: parent
-				? parent.vy + this.rng.range(-0.03, 0.03)
-				: this.rng.range(-0.015, 0.015),
-
-			radius,
-
-			maxRadius: parent
-				? parent.maxRadius * this.rng.range(0.92, 1.08)
-				: this.rng.range(20, 38),
-
-			length: type === "capsule" ? radius * this.rng.range(2, 4.5) : radius,
-
-			angle: parent
-				? parent.angle + this.rng.range(-0.7, 0.7)
-				: this.rng.range(0, Math.PI * 2),
-
-			angularVelocity: this.rng.range(-0.004, 0.004),
-
-			color,
-
-			phase: this.rng.range(0, Math.PI * 2),
-
-			pulseSpeed: this.rng.range(0.3, 1.1),
-
-			growthSpeed:
-				(parent ? this.rng.range(0.12, 0.3) : this.rng.range(0.08, 0.22)) *
-				this.biology.growthMultiplier,
-
-			wobble: this.rng.range(0.25, 1.2),
-
-			age: 0,
-
-			lifespan: this.rng.range(45, 100),
-
-			generation,
-
-			type,
-
-			alive: true,
-		};
-	}
+	// =========================================================
+	// MAIN LOOP
+	// =========================================================
 
 	private animate = (timestamp: number) => {
+		if (this.destroyed) {
+			return;
+		}
+
 		if (this.previousTime === 0) {
 			this.previousTime = timestamp;
 		}
 
-		const delta = Math.min(
-			(timestamp - this.previousTime) / 1000,
-
-			0.033,
-		);
+		const delta = Math.min((timestamp - this.previousTime) / 1000, 0.04);
 
 		this.previousTime = timestamp;
 
 		this.elapsed += delta;
 
 		this.update(delta);
-
 		this.draw();
 
 		requestAnimationFrame(this.animate);
 	};
 
-	private update(delta: number) {
-		const newborns: Organism[] = [];
+	// =========================================================
+	// UPDATE
+	// =========================================================
 
-		for (const organism of this.organisms) {
+	private update(delta: number) {
+		this.updateColonies(delta);
+		this.updateParticles(delta);
+		this.updateOrganisms(delta);
+
+		/*
+		 * Keep the ecosystem alive.
+		 *
+		 * If too many organisms disappear,
+		 * slowly repopulate it.
+		 */
+		if (this.organisms.length < 90) {
+			this.spawnNearColony();
+		}
+	}
+
+	// =========================================================
+	// COLONIES
+	// =========================================================
+
+	private createColonies() {
+		const humidity = this.traits.humidity;
+
+		const count = Math.round(
+			5 + Math.max(0, Math.min(5, (humidity - 45) / 10)),
+		);
+
+		for (let i = 0; i < count; i++) {
+			this.colonies.push({
+				x: this.rng.range(this.canvas.width * 0.12, this.canvas.width * 0.88),
+
+				y: this.rng.range(this.canvas.height * 0.12, this.canvas.height * 0.88),
+
+				radius: this.rng.range(70, 150),
+
+				strength: this.rng.range(0.4, 1),
+
+				phase: this.rng.range(0, Math.PI * 2),
+
+				color: this.rng.pick(this.traits.palette.colors),
+			});
+		}
+	}
+
+	private updateColonies(delta: number) {
+		for (const colony of this.colonies) {
+			/*
+			 * Extremely slow colony expansion.
+			 */
+			colony.radius += delta * 0.025;
+
+			/*
+			 * Very slow movement of the
+			 * colony center.
+			 */
+			colony.x += Math.cos(this.elapsed * 0.025 + colony.phase) * delta * 0.4;
+
+			colony.y += Math.sin(this.elapsed * 0.019 + colony.phase) * delta * 0.4;
+
+			/*
+			 * Keep colonies on canvas.
+			 */
+			colony.x = Math.max(
+				colony.radius * 0.5,
+				Math.min(this.canvas.width - colony.radius * 0.5, colony.x),
+			);
+
+			colony.y = Math.max(
+				colony.radius * 0.5,
+				Math.min(this.canvas.height - colony.radius * 0.5, colony.y),
+			);
+		}
+	}
+
+	// =========================================================
+	// ORGANISM CREATION
+	// =========================================================
+
+	private createInitialOrganisms() {
+		const humidity = this.traits.humidity;
+
+		const count = Math.min(
+			MAX_ORGANISMS,
+			Math.round(120 + (humidity - 45) * 2),
+		);
+
+		for (let i = 0; i < count; i++) {
+			this.spawnNearColony();
+		}
+	}
+
+	private spawnNearColony() {
+		const colony = this.rng.pick(this.colonies);
+
+		const angle = this.rng.range(0, Math.PI * 2);
+
+		/*
+		 * sqrt(random) gives a denser
+		 * distribution toward the center.
+		 */
+		const distance = Math.sqrt(this.rng.next()) * colony.radius * 0.9;
+
+		const x = colony.x + Math.cos(angle) * distance;
+
+		const y = colony.y + Math.sin(angle) * distance;
+
+		this.organisms.push(this.createOrganism(x, y, 0));
+	}
+
+	private createOrganism(
+		x: number,
+		y: number,
+		generation: number,
+		inheritedType?: OrganismType,
+		inheritedColor?: string,
+	): Organism {
+		const species = this.traits.species;
+
+		let type: OrganismType;
+
+		if (inheritedType) {
+			type = inheritedType;
+		} else if (species === "Yeast") {
+			type = this.rng.next() < 0.72 ? "cell" : "blob";
+		} else if (species === "Lactobacillus") {
+			type = this.rng.next() < 0.7 ? "chain" : "capsule";
+		} else if (species === "Bacillus") {
+			type = this.rng.next() < 0.65 ? "capsule" : "chain";
+		} else if (species === "Acetobacter") {
+			type = this.rng.next() < 0.65 ? "filament" : "chain";
+		} else {
+			const roll = this.rng.next();
+
+			if (roll < 0.25) {
+				type = "cell";
+			} else if (roll < 0.5) {
+				type = "capsule";
+			} else if (roll < 0.75) {
+				type = "chain";
+			} else {
+				type = "blob";
+			}
+		}
+
+		const temperature = this.traits.temperature;
+
+		/*
+		 * Determines how active the culture is.
+		 */
+		const metabolism = Math.max(
+			0.55,
+			Math.min(1.5, 0.65 + (temperature - 10) / 30),
+		);
+
+		const radius =
+			type === "capsule" || type === "chain"
+				? this.rng.range(3, 5.5)
+				: this.rng.range(4, 8);
+
+		const color = inheritedColor ?? this.rng.pick(this.traits.palette.colors);
+
+		return {
+			id: this.nextOrganismId++,
+
+			x,
+			y,
+
+			/*
+			 * Slow movement.
+			 */
+			vx: this.rng.range(-0.018, 0.018),
+
+			vy: this.rng.range(-0.018, 0.018),
+
+			radius,
+
+			/*
+			 * Organisms repeatedly grow
+			 * until reaching this size.
+			 */
+			maxRadius: radius * this.rng.range(2.2, 3.8),
+
+			length:
+				type === "capsule" || type === "filament"
+					? radius * this.rng.range(2.5, 4.5)
+					: radius,
+
+			angle: this.rng.range(0, Math.PI * 2),
+
+			angularVelocity: this.rng.range(-0.002, 0.002) * metabolism,
+
+			color,
+
+			phase: this.rng.range(0, Math.PI * 2),
+
+			pulseSpeed: this.rng.range(0.35, 0.8),
+
+			/*
+			 * This controls actual growth.
+			 */
+			growthSpeed: this.rng.range(0.015, 0.035) * metabolism,
+
+			wobble: this.rng.range(0.2, 0.7),
+
+			age: 0,
+
+			/*
+			 * Long lifespan.
+			 */
+			lifespan: this.rng.range(80, 180),
+
+			generation,
+
+			type,
+
+			chainLength: type === "chain" ? this.rng.int(3, 8) : 1,
+
+			irregularity: this.rng.range(0.08, 0.28),
+
+			/*
+			 * Yeast budding.
+			 */
+			budding: type === "cell" ? this.rng.range(0, 1) : 0,
+
+			alive: true,
+		};
+	}
+
+	// =========================================================
+	// ORGANISM EVOLUTION
+	// =========================================================
+
+	private updateOrganisms(delta: number) {
+		/*
+		 * Work on a copy because organisms
+		 * can divide while we're iterating.
+		 */
+		const current = [...this.organisms];
+
+		for (const organism of current) {
 			if (!organism.alive) {
 				continue;
 			}
@@ -247,164 +330,272 @@ export class Renderer {
 			organism.age += delta;
 
 			/*
-      Temperature and culture
-      medium affect growth.
-      */
-			organism.radius += organism.growthSpeed * delta;
-
-			if (organism.type === "capsule") {
-				organism.length += organism.growthSpeed * 2 * delta;
-			}
-
-			const wave = this.elapsed * organism.wobble + organism.phase;
+			 * -----------------------------------------------------
+			 * 1. BIOLOGICAL PULSE
+			 * -----------------------------------------------------
+			 *
+			 * Every organism continuously changes
+			 * size instead of remaining static.
+			 */
+			const pulse =
+				1 +
+				Math.sin(this.elapsed * organism.pulseSpeed + organism.phase) * 0.035;
 
 			/*
-      Environment and species
-      affect movement.
-      */
-			organism.vx +=
-				Math.cos(wave) * 0.0015 * this.biology.movementMultiplier * delta;
+			 * -----------------------------------------------------
+			 * 2. SLOW DRIFT
+			 * -----------------------------------------------------
+			 */
 
-			organism.vy +=
-				Math.sin(wave * 0.73) *
-				0.0015 *
-				this.biology.movementMultiplier *
-				delta;
+			const drift = this.elapsed * organism.wobble + organism.phase;
+
+			organism.vx += Math.cos(drift) * 0.0008 * delta;
+
+			organism.vy += Math.sin(drift * 0.73) * 0.0008 * delta;
 
 			organism.vx *= 0.992;
 
 			organism.vy *= 0.992;
 
-			organism.x += organism.vx * 20 * delta;
+			organism.x += organism.vx * 30;
 
-			organism.y += organism.vy * 20 * delta;
-
-			organism.angle += organism.angularVelocity * 60 * delta;
-
-			this.keepInside(organism);
+			organism.y += organism.vy * 30;
 
 			/*
-      Cell division.
-      */
-			if (organism.radius >= organism.maxRadius) {
-				if (this.organisms.length + newborns.length < MAX_ORGANISMS) {
-					newborns.push(...this.divide(organism));
-				}
+			 * -----------------------------------------------------
+			 * 3. ROTATION
+			 * -----------------------------------------------------
+			 */
 
-				organism.alive = false;
+			organism.angle += organism.angularVelocity * 30;
+
+			/*
+			 * -----------------------------------------------------
+			 * 4. ACTUAL GROWTH
+			 * -----------------------------------------------------
+			 */
+
+			organism.radius += organism.growthSpeed * delta * 0.8;
+
+			if (organism.type === "capsule" || organism.type === "filament") {
+				organism.length += organism.growthSpeed * delta * 1.2;
 			}
 
 			/*
-      Old organisms disappear.
-      */
+			 * -----------------------------------------------------
+			 * 5. YEAST BUDDING
+			 * -----------------------------------------------------
+			 */
+
+			if (organism.type === "cell") {
+				organism.budding += delta * 0.004;
+
+				if (organism.budding > 1) {
+					organism.budding = 0;
+
+					this.createBud(organism);
+				}
+			}
+
+			/*
+			 * -----------------------------------------------------
+			 * 6. DIVISION
+			 * -----------------------------------------------------
+			 */
+
+			if (organism.radius >= organism.maxRadius) {
+				this.divide(organism);
+			}
+
+			/*
+			 * -----------------------------------------------------
+			 * 7. DEATH / RECYCLING
+			 * -----------------------------------------------------
+			 */
+
 			if (organism.age > organism.lifespan) {
 				organism.alive = false;
 			}
+
+			/*
+			 * Keep inside canvas.
+			 */
+			this.keepInside(organism);
 		}
 
-		// this.applyForces(delta);
-
+		/*
+		 * Remove dead organisms.
+		 */
 		this.organisms = this.organisms.filter((organism) => organism.alive);
 
-		this.organisms.push(...newborns);
-
 		/*
-    Prevent the ecosystem
-    from becoming empty.
-    */
-		if (this.organisms.length < 35) {
-			this.addNewColony();
+		 * Prevent runaway population.
+		 */
+		if (this.organisms.length > MAX_ORGANISMS) {
+			this.organisms.splice(MAX_ORGANISMS);
 		}
 	}
 
-	private divide(parent: Organism): Organism[] {
-		const splitAngle = parent.angle + Math.PI / 2;
+	// =========================================================
+	// BUDDING
+	// =========================================================
 
-		const separation = parent.radius * 0.7;
+	private createBud(parent: Organism) {
+		if (this.organisms.length >= MAX_ORGANISMS) {
+			return;
+		}
 
-		const childA = this.createOrganism(
-			parent.x + Math.cos(splitAngle) * separation,
+		const angle = parent.phase + this.elapsed * 0.2;
 
-			parent.y + Math.sin(splitAngle) * separation,
+		const distance = parent.radius * 1.4;
+
+		const child = this.createOrganism(
+			parent.x + Math.cos(angle) * distance,
+
+			parent.y + Math.sin(angle) * distance,
 
 			parent.generation + 1,
 
-			parent,
+			"cell",
+
+			parent.color,
+		);
+
+		child.radius *= 0.45;
+
+		child.maxRadius = parent.maxRadius * 0.8;
+
+		child.vx += Math.cos(angle) * 0.015;
+
+		child.vy += Math.sin(angle) * 0.015;
+
+		this.organisms.push(child);
+	}
+
+	// =========================================================
+	// CELL DIVISION
+	// =========================================================
+
+	private divide(parent: Organism) {
+		if (this.organisms.length >= MAX_ORGANISMS - 2) {
+			parent.radius *= 0.65;
+
+			return;
+		}
+
+		const angle = this.rng.range(0, Math.PI * 2);
+
+		const distance = parent.radius * 1.6;
+
+		const childA = this.createOrganism(
+			parent.x + Math.cos(angle) * distance,
+
+			parent.y + Math.sin(angle) * distance,
+
+			parent.generation + 1,
+
+			parent.type,
+
+			parent.color,
 		);
 
 		const childB = this.createOrganism(
-			parent.x - Math.cos(splitAngle) * separation,
+			parent.x - Math.cos(angle) * distance,
 
-			parent.y - Math.sin(splitAngle) * separation,
+			parent.y - Math.sin(angle) * distance,
 
 			parent.generation + 1,
 
-			parent,
+			parent.type,
+
+			parent.color,
 		);
 
-		childA.vx += Math.cos(splitAngle) * 0.35;
+		childA.radius *= 0.62;
 
-		childA.vy += Math.sin(splitAngle) * 0.35;
+		childB.radius *= 0.62;
 
-		childB.vx -= Math.cos(splitAngle) * 0.35;
+		childA.length *= 0.75;
 
-		childB.vy -= Math.sin(splitAngle) * 0.35;
+		childB.length *= 0.75;
 
-		/*
-    A small mutation can change
-    the second child's color.
-    */
-		if (this.rng.next() < 0.12) {
-			childB.color = this.rng.pick(this.biology.colors);
-		}
+		childA.vx += Math.cos(angle) * 0.02;
 
-		return [childA, childB];
+		childA.vy += Math.sin(angle) * 0.02;
+
+		childB.vx -= Math.cos(angle) * 0.02;
+
+		childB.vy -= Math.sin(angle) * 0.02;
+
+		parent.alive = false;
+
+		this.organisms.push(childA, childB);
 	}
 
-	private addNewColony() {
-		const centerX = this.rng.range(
-			this.canvas.width * 0.2,
+	// =========================================================
+	// PARTICLES
+	// =========================================================
 
-			this.canvas.width * 0.8,
-		);
+	private createMicroParticles() {
+		for (let i = 0; i < MICRO_PARTICLES; i++) {
+			this.particles.push({
+				x: this.rng.range(0, this.canvas.width),
 
-		const centerY = this.rng.range(
-			this.canvas.height * 0.2,
+				y: this.rng.range(0, this.canvas.height),
 
-			this.canvas.height * 0.8,
-		);
+				vx: this.rng.range(-0.012, 0.012),
 
-		for (let i = 0; i < 8; i++) {
-			if (this.organisms.length >= MAX_ORGANISMS) {
-				return;
+				vy: this.rng.range(-0.012, 0.012),
+
+				size: this.rng.range(0.5, 1.8),
+
+				alpha: this.rng.range(0.12, 0.4),
+
+				phase: this.rng.range(0, Math.PI * 2),
+			});
+		}
+	}
+
+	private updateParticles(delta: number) {
+		for (const particle of this.particles) {
+			const wave = this.elapsed * 0.12 + particle.phase;
+
+			particle.vx += Math.cos(wave) * 0.0004 * delta;
+
+			particle.vy += Math.sin(wave * 1.2) * 0.0004 * delta;
+
+			particle.vx *= 0.995;
+
+			particle.vy *= 0.995;
+
+			particle.x += particle.vx * 30;
+
+			particle.y += particle.vy * 30;
+
+			if (particle.x < 0) {
+				particle.x = this.canvas.width;
 			}
 
-			const angle = this.rng.range(0, Math.PI * 2);
+			if (particle.x > this.canvas.width) {
+				particle.x = 0;
+			}
 
-			const distance = this.rng.range(0, 60);
+			if (particle.y < 0) {
+				particle.y = this.canvas.height;
+			}
 
-			this.organisms.push(
-				this.createOrganism(
-					centerX + Math.cos(angle) * distance,
-
-					centerY + Math.sin(angle) * distance,
-
-					0,
-				),
-			);
+			if (particle.y > this.canvas.height) {
+				particle.y = 0;
+			}
 		}
 	}
 
+	// =========================================================
+	// BOUNDARY
+	// =========================================================
+
 	private keepInside(organism: Organism) {
-		const width = this.canvas.width;
-
-		const height = this.canvas.height;
-
-		const margin = Math.max(
-			organism.radius,
-
-			organism.length / 2,
-		);
+		const margin = Math.max(organism.radius, organism.length / 2);
 
 		if (organism.x < margin) {
 			organism.x = margin;
@@ -412,8 +603,8 @@ export class Renderer {
 			organism.vx = Math.abs(organism.vx);
 		}
 
-		if (organism.x > width - margin) {
-			organism.x = width - margin;
+		if (organism.x > this.canvas.width - margin) {
+			organism.x = this.canvas.width - margin;
 
 			organism.vx = -Math.abs(organism.vx);
 		}
@@ -424,126 +615,117 @@ export class Renderer {
 			organism.vy = Math.abs(organism.vy);
 		}
 
-		if (organism.y > height - margin) {
-			organism.y = height - margin;
+		if (organism.y > this.canvas.height - margin) {
+			organism.y = this.canvas.height - margin;
 
 			organism.vy = -Math.abs(organism.vy);
 		}
 	}
 
-	private applyForces(delta: number) {
-		for (let i = 0; i < this.organisms.length; i++) {
-			const a = this.organisms[i];
-
-			for (let j = i + 1; j < this.organisms.length; j++) {
-				const b = this.organisms[j];
-
-				const dx = b.x - a.x;
-
-				const dy = b.y - a.y;
-
-				const distance = Math.hypot(dx, dy);
-
-				if (distance === 0) {
-					continue;
-				}
-
-				const minimum = (a.radius + b.radius) * 0.9;
-
-				if (distance < minimum) {
-					const overlap = minimum - distance;
-
-					const force = overlap * 0.0015 * delta * 60;
-
-					const nx = dx / distance;
-
-					const ny = dy / distance;
-
-					a.vx -= nx * force;
-
-					a.vy -= ny * force;
-
-					b.vx += nx * force;
-
-					b.vy += ny * force;
-				}
-
-				/*
-        Weak attraction forms
-        colonies.
-        */
-				if (distance > minimum && distance < this.biology.connectionDistance) {
-					const force = 0.00002 * delta * 60;
-
-					a.vx += dx * force;
-
-					a.vy += dy * force;
-
-					b.vx -= dx * force;
-
-					b.vy -= dy * force;
-				}
-			}
-		}
-	}
+	// =========================================================
+	// DRAW
+	// =========================================================
 
 	private draw() {
-		const { ctx, canvas } = this;
+		const ctx = this.ctx;
 
-		ctx.fillStyle = this.biology.background;
+		ctx.fillStyle = this.backgroundColor();
 
-		ctx.fillRect(0, 0, canvas.width, canvas.height);
+		ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
-		// this.drawConnections();
+		this.drawColonyStructures();
+
+		this.drawMicroParticles();
 
 		for (const organism of this.organisms) {
 			this.drawOrganism(organism);
 		}
-
-		this.drawMicroParticles();
 	}
 
-	// private drawConnections() {
-	// 	const ctx = this.ctx;
+	// =========================================================
+	// COLONY STRUCTURES
+	// =========================================================
 
-	// 	const range = this.biology.connectionDistance;
+	private drawColonyStructures() {
+		const ctx = this.ctx;
 
-	// 	for (let i = 0; i < this.organisms.length; i++) {
-	// 		const a = this.organisms[i];
+		for (const colony of this.colonies) {
+			const pulse = 1 + Math.sin(this.elapsed * 0.12 + colony.phase) * 0.018;
 
-	// 		for (let j = i + 1; j < this.organisms.length; j++) {
-	// 			const b = this.organisms[j];
+			const radius = colony.radius * pulse;
 
-	// 			const distance = Math.hypot(
-	// 				b.x - a.x,
+			const gradient = ctx.createRadialGradient(
+				colony.x,
+				colony.y,
+				0,
+				colony.x,
+				colony.y,
+				radius,
+			);
 
-	// 				b.y - a.y,
-	// 			);
+			gradient.addColorStop(0, this.withAlpha(colony.color, 0.055));
 
-	// 			if (distance < range) {
-	// 				const alpha = (1 - distance / range) * 0.2;
+			gradient.addColorStop(0.45, this.withAlpha(colony.color, 0.025));
 
-	// 				ctx.beginPath();
+			gradient.addColorStop(1, this.withAlpha(colony.color, 0));
 
-	// 				ctx.strokeStyle = this.withAlpha(a.color, alpha);
+			ctx.fillStyle = gradient;
 
-	// 				ctx.lineWidth = 1.2;
+			ctx.beginPath();
 
-	// 				ctx.moveTo(a.x, a.y);
+			ctx.arc(colony.x, colony.y, radius, 0, Math.PI * 2);
 
-	// 				ctx.lineTo(b.x, b.y);
+			ctx.fill();
+		}
+	}
 
-	// 				ctx.stroke();
-	// 			}
-	// 		}
-	// 	}
-	// }
+	// =========================================================
+	// PARTICLES DRAW
+	// =========================================================
+
+	private drawMicroParticles() {
+		const ctx = this.ctx;
+
+		for (let i = 0; i < this.particles.length; i++) {
+			const particle = this.particles[i];
+
+			/*
+			 * IMPORTANT:
+			 *
+			 * Do not use RNG here.
+			 *
+			 * The previous renderer did this
+			 * and consumed random numbers
+			 * during rendering.
+			 *
+			 * Now particle colors are deterministic.
+			 */
+
+			const color =
+				this.traits.palette.colors[i % this.traits.palette.colors.length];
+
+			ctx.fillStyle = this.withAlpha(color, particle.alpha);
+
+			ctx.beginPath();
+
+			ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+
+			ctx.fill();
+		}
+	}
+
+	// =========================================================
+	// ORGANISM DRAW
+	// =========================================================
 
 	private drawOrganism(organism: Organism) {
 		const ctx = this.ctx;
 
+		/*
+		 * Continuous pulse.
+		 */
 		const pulse =
-			1 + Math.sin(this.elapsed * organism.pulseSpeed + organism.phase) * 0.1;
+			1 + Math.sin(this.elapsed * organism.pulseSpeed + organism.phase) * 0.05;
 
 		const radius = organism.radius * pulse;
 
@@ -554,13 +736,13 @@ export class Renderer {
 		ctx.rotate(organism.angle);
 
 		/*
-    Outer biological glow.
-    */
+		 * Soft biological glow.
+		 */
 		ctx.shadowColor = organism.color;
 
-		ctx.shadowBlur = radius * 0.9;
+		ctx.shadowBlur = Math.max(1, radius * 0.65);
 
-		ctx.fillStyle = this.withAlpha(organism.color, 0.3);
+		ctx.fillStyle = this.withAlpha(organism.color, 0.76);
 
 		this.createBodyPath(organism, radius);
 
@@ -569,185 +751,347 @@ export class Renderer {
 		ctx.shadowBlur = 0;
 
 		/*
-    Membrane.
-    */
-		ctx.strokeStyle = this.withAlpha(
-			"#ffffff",
+		 * Membrane.
+		 */
+		ctx.strokeStyle = this.withAlpha(organism.color, 0.95);
 
-			this.biology.membraneAlpha,
-		);
+		ctx.lineWidth = Math.max(0.5, radius * 0.08);
 
-		ctx.lineWidth = Math.max(
-			1,
-
-			radius * 0.07,
-		);
+		this.createBodyPath(organism, radius);
 
 		ctx.stroke();
 
-		/*
-    Internal material.
-    */
-		ctx.fillStyle = this.withAlpha(organism.color, 0.22);
-
-		ctx.beginPath();
-
-		ctx.ellipse(
-			radius * 0.1,
-
-			0,
-
-			radius * 0.58,
-
-			radius * 0.52,
-
-			0,
-
-			0,
-
-			Math.PI * 2,
-		);
-
-		ctx.fill();
+		this.drawInternalStructure(organism, radius);
 
 		/*
-    Nucleus.
-    */
-		ctx.fillStyle = this.withAlpha("#ffffff", 0.72);
-
-		ctx.beginPath();
-
-		ctx.arc(
-			radius * 0.15,
-
-			-radius * 0.12,
-
-			Math.max(
-				1.5,
-
-				radius * 0.16,
-			),
-
-			0,
-
-			Math.PI * 2,
-		);
-
-		ctx.fill();
+		 * Budding yeast.
+		 */
+		if (organism.type === "cell") {
+			this.drawBud(organism, radius);
+		}
 
 		ctx.restore();
 	}
 
-	private createBodyPath(
-		organism: Organism,
+	// =========================================================
+	// MORPHOLOGY
+	// =========================================================
 
-		radius: number,
-	) {
-		const ctx = this.ctx;
+	private createBodyPath(organism: Organism, radius: number) {
+		switch (organism.type) {
+			case "capsule":
+				this.drawCapsule(organism, radius);
+				break;
 
-		if (organism.type === "capsule") {
-			const length = organism.length;
+			case "chain":
+				this.drawChain(organism, radius);
+				break;
 
-			ctx.beginPath();
+			case "filament":
+				this.drawFilament(organism, radius);
+				break;
 
-			ctx.roundRect(
-				-length / 2,
+			case "blob":
+				this.drawBlob(organism, radius);
+				break;
 
-				-radius,
-
-				length,
-
-				radius * 2,
-
-				radius,
-			);
-
-			return;
+			default:
+				this.drawCell(radius);
 		}
+	}
+
+	private drawCell(radius: number) {
+		const ctx = this.ctx;
 
 		ctx.beginPath();
 
-		if (organism.type === "blob") {
-			const points = 14;
+		ctx.arc(0, 0, radius, 0, Math.PI * 2);
 
-			for (let i = 0; i <= points; i++) {
-				const angle = (i / points) * Math.PI * 2;
+		ctx.closePath();
+	}
 
-				const wobble =
-					1 + Math.sin(angle * 3 + organism.phase + this.elapsed * 0.8) * 0.15;
+	// =========================================================
+	// CAPSULE
+	// =========================================================
 
-				const x = Math.cos(angle) * radius * wobble;
+	private drawCapsule(organism: Organism, radius: number) {
+		const ctx = this.ctx;
 
-				const y = Math.sin(angle) * radius * wobble;
+		ctx.beginPath();
 
-				if (i === 0) {
-					ctx.moveTo(x, y);
-				} else {
-					ctx.lineTo(x, y);
-				}
+		ctx.roundRect(
+			-organism.length / 2,
+			-radius,
+			organism.length,
+			radius * 2,
+			radius,
+		);
+
+		ctx.closePath();
+	}
+
+	// =========================================================
+	// CHAIN
+	// =========================================================
+
+	private drawChain(organism: Organism, radius: number) {
+		const ctx = this.ctx;
+
+		const count = organism.chainLength;
+
+		const spacing = radius * 1.45;
+
+		const total = (count - 1) * spacing;
+
+		const start = -total / 2;
+
+		/*
+		 * The chain bends slowly over time.
+		 *
+		 * This makes it feel alive instead
+		 * of looking like static beads.
+		 */
+		for (let i = 0; i < count; i++) {
+			const offset = start + i * spacing;
+
+			const bend =
+				Math.sin(this.elapsed * 0.25 + organism.phase + i * 0.5) *
+				radius *
+				0.8 *
+				(i / count);
+
+			ctx.beginPath();
+
+			ctx.arc(
+				offset,
+				bend,
+				radius * (0.9 + Math.sin(organism.phase + i) * 0.05),
+				0,
+				Math.PI * 2,
+			);
+
+			ctx.fill();
+
+			ctx.stroke();
+		}
+	}
+
+	// =========================================================
+	// FILAMENT
+	// =========================================================
+
+	private drawFilament(organism: Organism, radius: number) {
+		const ctx = this.ctx;
+
+		const length = organism.length * 3;
+
+		const segments = 28;
+
+		/*
+		 * Slow time-based wave.
+		 */
+		const waveTime = this.elapsed * 0.3;
+
+		ctx.beginPath();
+
+		for (let i = 0; i <= segments; i++) {
+			const t = i / segments;
+
+			const x = -length / 2 + t * length;
+
+			const amplitude = radius * (0.5 + 0.35 * Math.sin(organism.phase));
+
+			const y =
+				Math.sin(t * Math.PI * 3.5 + organism.phase + waveTime) * amplitude;
+
+			if (i === 0) {
+				ctx.moveTo(x, y);
+			} else {
+				ctx.lineTo(x, y);
 			}
+		}
 
-			ctx.closePath();
+		ctx.lineWidth = radius * 0.8;
 
+		ctx.lineCap = "round";
+	}
+
+	// =========================================================
+	// BLOB
+	// =========================================================
+
+	private drawBlob(organism: Organism, radius: number) {
+		const ctx = this.ctx;
+
+		const points = 24;
+
+		ctx.beginPath();
+
+		for (let i = 0; i <= points; i++) {
+			const angle = (i / points) * Math.PI * 2;
+
+			/*
+			 * Multi-frequency deformation
+			 * creates organic morphology.
+			 */
+			const wave1 = Math.sin(angle * 3 + organism.phase + this.elapsed * 0.25);
+
+			const wave2 = Math.sin(angle * 5 - organism.phase + this.elapsed * 0.18);
+
+			const deformation =
+				1 +
+				wave1 * organism.irregularity * 0.6 +
+				wave2 * organism.irregularity * 0.3;
+
+			const x = Math.cos(angle) * radius * deformation;
+
+			const y = Math.sin(angle) * radius * deformation;
+
+			if (i === 0) {
+				ctx.moveTo(x, y);
+			} else {
+				ctx.lineTo(x, y);
+			}
+		}
+
+		ctx.closePath();
+	}
+
+	// =========================================================
+	// BUD
+	// =========================================================
+
+	private drawBud(organism: Organism, radius: number) {
+		/*
+		 * Bud appears gradually.
+		 */
+		const budAmount = Math.min(1, organism.budding);
+
+		if (budAmount < 0.15) {
 			return;
 		}
 
-		ctx.ellipse(
-			0,
-
-			0,
-
-			radius,
-
-			radius * 0.88,
-
-			0,
-
-			0,
-
-			Math.PI * 2,
-		);
-	}
-
-	private drawMicroParticles() {
 		const ctx = this.ctx;
 
-		const count = this.biology.particleDensity;
+		const angle = organism.phase + 0.7;
 
-		for (let i = 0; i < count; i++) {
-			/*
-      Deterministic positions
-      based on the particle index.
-      */
-			const x =
-				(Math.sin(i * 78.233 + this.elapsed * 0.03) * 0.5 + 0.5) *
-				this.canvas.width;
+		const distance = radius * (0.65 + budAmount * 0.8);
 
-			const y = (Math.sin(i * 31.17 + 4.2) * 0.5 + 0.5) * this.canvas.height;
+		const budRadius = radius * 0.25 * budAmount;
 
-			const size = 0.5 + (i % 3) * 0.35;
+		ctx.fillStyle = this.withAlpha(organism.color, 0.72);
+
+		ctx.beginPath();
+
+		ctx.arc(
+			Math.cos(angle) * distance,
+
+			Math.sin(angle) * distance,
+
+			budRadius,
+
+			0,
+			Math.PI * 2,
+		);
+
+		ctx.fill();
+	}
+
+	// =========================================================
+	// INTERNAL STRUCTURE
+	// =========================================================
+
+	private drawInternalStructure(organism: Organism, radius: number) {
+		if (organism.type === "filament") {
+			return;
+		}
+
+		const ctx = this.ctx;
+
+		const colors = this.traits.palette.colors;
+
+		const innerColor = colors[1 % colors.length];
+
+		/*
+		 * Internal nucleus/body.
+		 */
+		ctx.fillStyle = this.withAlpha(innerColor, 0.5);
+
+		ctx.beginPath();
+
+		ctx.arc(radius * 0.12, -radius * 0.08, radius * 0.22, 0, Math.PI * 2);
+
+		ctx.fill();
+
+		/*
+		 * Small granules.
+		 */
+		for (let i = 0; i < 3; i++) {
+			const angle = organism.phase + i * 2.1 + this.elapsed * 0.05;
+
+			const distance = radius * 0.38;
 
 			ctx.fillStyle = this.withAlpha("#ffffff", 0.18);
 
-			ctx.fillRect(x, y, size, size);
+			ctx.beginPath();
+
+			ctx.arc(
+				Math.cos(angle) * distance,
+
+				Math.sin(angle) * distance,
+
+				Math.max(0.5, radius * 0.055),
+
+				0,
+				Math.PI * 2,
+			);
+
+			ctx.fill();
 		}
 	}
 
-	private withAlpha(
-		hex: string,
+	// =========================================================
+	// BACKGROUND
+	// =========================================================
 
-		alpha: number,
-	): string {
-		const value = Math.round(
-			Math.max(
-				0,
+	private backgroundColor() {
+		switch (this.traits.environment) {
+			case "Dark Cellar":
+				return "#080607";
 
-				Math.min(1, alpha),
-			) * 255,
-		)
+			case "Warm & Humid":
+				return "#0b1008";
+
+			case "Cool & Humid":
+				return "#071012";
+
+			case "Warm & Dry":
+				return "#120d08";
+
+			case "Cool & Dry":
+				return "#090d12";
+
+			default:
+				return "#08090a";
+		}
+	}
+
+	// =========================================================
+	// COLOR
+	// =========================================================
+
+	private withAlpha(hex: string, alpha: number) {
+		const value = Math.round(Math.max(0, Math.min(1, alpha)) * 255)
 			.toString(16)
 			.padStart(2, "0");
 
-		return hex + value;
+		/*
+		 * Supports normal #RRGGBB.
+		 */
+		if (hex.length === 7) {
+			return hex + value;
+		}
+
+		return hex;
 	}
 }

@@ -1,0 +1,51 @@
+{
+  "name": "Fermented Culture #228",
+  "description": "A living generative ecosystem inspired by microorganisms inhabiting fermented fruit. Every specimen is generated from a unique biological combination and rendered through an evolving microscopic simulation.",
+  "image": "ipfs://REPLACE_AFTER_UPLOAD/228.html",
+  "animation_url": "ipfs://REPLACE_AFTER_UPLOAD/228.html",
+  "tokenId": 228,
+  "artSeed": 2584808056,
+  "palette": {
+    "name": "Ocean Culture",
+    "colors": [
+      "#006D77",
+      "#83C5BE",
+      "#EDF6F9",
+      "#4EA8DE"
+    ]
+  },
+  "attributes": [
+    {
+      "trait_type": "Fruit",
+      "value": "Mango"
+    },
+    {
+      "trait_type": "Culture Medium",
+      "value": "Natural Yeast Medium"
+    },
+    {
+      "trait_type": "Environment",
+      "value": "Cool & Humid"
+    },
+    {
+      "trait_type": "Temperature",
+      "value": "32°C"
+    },
+    {
+      "trait_type": "Humidity",
+      "value": "85%"
+    },
+    {
+      "trait_type": "Species",
+      "value": "Wild Microbiome"
+    },
+    {
+      "trait_type": "Palette",
+      "value": "Ocean Culture"
+    },
+    {
+      "trait_type": "Color Count",
+      "value": 4
+    }
+  ]
+}

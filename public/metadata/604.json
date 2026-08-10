@@ -1,0 +1,51 @@
+{
+  "name": "Fermented Culture #604",
+  "description": "A living generative ecosystem inspired by microorganisms inhabiting fermented fruit. Every specimen is generated from a unique biological combination and rendered through an evolving microscopic simulation.",
+  "image": "ipfs://REPLACE_AFTER_UPLOAD/604.html",
+  "animation_url": "ipfs://REPLACE_AFTER_UPLOAD/604.html",
+  "tokenId": 604,
+  "artSeed": 1900226366,
+  "palette": {
+    "name": "Citrus Bloom",
+    "colors": [
+      "#F4D35E",
+      "#EE964B",
+      "#F95738",
+      "#FFF3B0"
+    ]
+  },
+  "attributes": [
+    {
+      "trait_type": "Fruit",
+      "value": "Pineapple"
+    },
+    {
+      "trait_type": "Culture Medium",
+      "value": "Acidic Pulp"
+    },
+    {
+      "trait_type": "Environment",
+      "value": "Warm & Dry"
+    },
+    {
+      "trait_type": "Temperature",
+      "value": "12°C"
+    },
+    {
+      "trait_type": "Humidity",
+      "value": "65%"
+    },
+    {
+      "trait_type": "Species",
+      "value": "Lactobacillus"
+    },
+    {
+      "trait_type": "Palette",
+      "value": "Citrus Bloom"
+    },
+    {
+      "trait_type": "Color Count",
+      "value": 4
+    }
+  ]
+}

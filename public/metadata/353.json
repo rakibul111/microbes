@@ -1,0 +1,51 @@
+{
+  "name": "Fermented Culture #353",
+  "description": "A living generative ecosystem inspired by microorganisms inhabiting fermented fruit. Every specimen is generated from a unique biological combination and rendered through an evolving microscopic simulation.",
+  "image": "ipfs://REPLACE_AFTER_UPLOAD/353.html",
+  "animation_url": "ipfs://REPLACE_AFTER_UPLOAD/353.html",
+  "tokenId": 353,
+  "artSeed": 997650715,
+  "palette": {
+    "name": "Strawberry Culture",
+    "colors": [
+      "#9B2226",
+      "#BB3E03",
+      "#E85D04",
+      "#FFE8D6"
+    ]
+  },
+  "attributes": [
+    {
+      "trait_type": "Fruit",
+      "value": "Fig"
+    },
+    {
+      "trait_type": "Culture Medium",
+      "value": "Natural Yeast Medium"
+    },
+    {
+      "trait_type": "Environment",
+      "value": "Open Air"
+    },
+    {
+      "trait_type": "Temperature",
+      "value": "20°C"
+    },
+    {
+      "trait_type": "Humidity",
+      "value": "75%"
+    },
+    {
+      "trait_type": "Species",
+      "value": "Lactobacillus"
+    },
+    {
+      "trait_type": "Palette",
+      "value": "Strawberry Culture"
+    },
+    {
+      "trait_type": "Color Count",
+      "value": 4
+    }
+  ]
+}

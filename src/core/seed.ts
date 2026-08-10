@@ -6,7 +6,7 @@ export class RNG {
 	}
 
 	next(): number {
-		this.state += 0x6d2b79f5;
+		this.state = (this.state + 0x6d2b79f5) | 0;
 
 		let t = this.state;
 
@@ -25,7 +25,7 @@ export class RNG {
 		return Math.floor(this.range(min, max + 1));
 	}
 
-	pick<T>(values: T[]): T {
-		return values[Math.floor(this.next() * values.length)];
+	pick<T>(items: T[]): T {
+		return items[this.int(0, items.length - 1)];
 	}
 }
