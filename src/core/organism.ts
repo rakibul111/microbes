@@ -9,6 +9,8 @@ export interface Organism {
 	vx: number;
 	vy: number;
 
+
+	colonyIndex: number;
 	radius: number;
 
 	maxRadius: number;
@@ -30,16 +32,24 @@ export interface Organism {
 	wobble: number;
 
 	age: number;
+	divisionCooldown: number;
 
 	lifespan: number;
 
 	generation: number;
+
+	reproductive: boolean;
 
 	type: OrganismType;
 
 	chainLength: number;
 
 	irregularity: number;
+
+	distanceTravelled: number;
+	maturityAge: number;
+	reproductionDistance: number;
+	reproductionCount: number;
 
 	budding: number;
 

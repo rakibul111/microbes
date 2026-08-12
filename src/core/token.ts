@@ -20,7 +20,12 @@ export async function loadToken(tokenId: number): Promise<TokenTraits> {
 		throw new Error("Token ID must be between 1 and 666.");
 	}
 
-	const response = await fetch(`/metadata/${tokenId}.json`);
+	const metadataUrl = new URL(
+	`metadata/${tokenId}.json`,
+	document.baseURI,
+);
+
+const response = await fetch(metadataUrl);
 
 	if (!response.ok) {
 		throw new Error(`Metadata for token #${tokenId} not found.`);

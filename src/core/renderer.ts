@@ -20,10 +20,12 @@ export class Renderer {
 
 	private destroyed = false;
 
-	constructor(
-		private canvas: HTMLCanvasElement,
-		private traits: TokenTraits,
-	) {
+	private canvas: HTMLCanvasElement;
+	private traits: TokenTraits;
+
+	constructor(canvas: HTMLCanvasElement, traits: TokenTraits) {
+		this.canvas = canvas;
+		this.traits = traits;
 		const ctx = canvas.getContext("2d");
 
 		if (!ctx) {
@@ -94,7 +96,7 @@ export class Renderer {
 		 * If too many organisms disappear,
 		 * slowly repopulate it.
 		 */
-		if (this.organisms.length < 90) {
+		if (this.organisms.length < 35) {
 			this.spawnNearColony();
 		}
 	}
@@ -104,11 +106,10 @@ export class Renderer {
 	// =========================================================
 
 	private createColonies() {
-		const humidity = this.traits.humidity;
+		// 	const humidity = this.traits.humidity;
+		// const humidityFactor = Math.max(0, Math.min(1, humidity / 100));
 
-		const count = Math.round(
-			5 + Math.max(0, Math.min(5, (humidity - 45) / 10)),
-		);
+		const count = 3;
 
 		for (let i = 0; i < count; i++) {
 			this.colonies.push({
@@ -116,7 +117,7 @@ export class Renderer {
 
 				y: this.rng.range(this.canvas.height * 0.12, this.canvas.height * 0.88),
 
-				radius: this.rng.range(70, 150),
+				radius: this.rng.range(90, 165),
 
 				strength: this.rng.range(0.4, 1),
 
@@ -166,7 +167,7 @@ export class Renderer {
 
 		const count = Math.min(
 			MAX_ORGANISMS,
-			Math.round(120 + (humidity - 45) * 2),
+			Math.round(85 + Math.max(0, Math.min(30, (humidity - 45) * 1.2))),
 		);
 
 		for (let i = 0; i < count; i++) {
@@ -175,7 +176,10 @@ export class Renderer {
 	}
 
 	private spawnNearColony() {
-		const colony = this.rng.pick(this.colonies);
+		if (this.colonies.length === 0) return;
+
+		const colonyIndex = this.rng.int(0, this.colonies.length - 1);
+		const colony = this.colonies[colonyIndex];
 
 		const angle = this.rng.range(0, Math.PI * 2);
 
@@ -183,13 +187,48 @@ export class Renderer {
 		 * sqrt(random) gives a denser
 		 * distribution toward the center.
 		 */
-		const distance = Math.sqrt(this.rng.next()) * colony.radius * 0.9;
+		const distance = Math.sqrt(this.rng.next()) * colony.radius * 0.78;
 
 		const x = colony.x + Math.cos(angle) * distance;
 
 		const y = colony.y + Math.sin(angle) * distance;
 
-		this.organisms.push(this.createOrganism(x, y, 0));
+		this.organisms.push(
+			this.createOrganism(x, y, 0, undefined, undefined, colonyIndex),
+		);
+	}
+
+	private tokenId = 1;
+
+	private getTokenSeed(tokenId: number): number {
+		const id = Math.max(1, Math.min(666, Math.floor(tokenId)));
+		let h = (id ^ 0x9e3779b9) >>> 0;
+		h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0;
+		h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
+		return (h ^ (h >>> 16)) >>> 0;
+	}
+
+	public setTokenId(tokenId: number): void {
+		this.tokenId = Math.max(1, Math.min(666, Math.floor(tokenId)));
+		this.reset(this.getTokenSeed(this.tokenId));
+	}
+
+	public generateToken(tokenId: number): void {
+		this.setTokenId(tokenId);
+	}
+
+	public reset(seed: number): void {
+		this.rng = new RNG(seed);
+		this.organisms = [];
+		this.particles = [];
+		this.colonies = [];
+		this.nextOrganismId = 0;
+		this.previousTime = 0;
+		this.elapsed = 0;
+
+		this.createColonies();
+		this.createInitialOrganisms();
+		this.createMicroParticles();
 	}
 
 	private createOrganism(
@@ -198,6 +237,8 @@ export class Renderer {
 		generation: number,
 		inheritedType?: OrganismType,
 		inheritedColor?: string,
+		colonyIndex = 0,
+		reproductiveOverride?: boolean,
 	): Organism {
 		const species = this.traits.species;
 
@@ -227,6 +268,10 @@ export class Renderer {
 			}
 		}
 
+		// Only a small minority of the colony is reproductively active.
+		// Filaments are structural and do not divide.
+		const reproductive = type !== "filament" && this.rng.next() < 0.2;
+
 		const temperature = this.traits.temperature;
 
 		/*
@@ -239,10 +284,13 @@ export class Renderer {
 
 		const radius =
 			type === "capsule" || type === "chain"
-				? this.rng.range(3, 5.5)
-				: this.rng.range(4, 8);
+				? this.rng.range(4.2, 6.8)
+				: this.rng.range(5.2, 9.0);
 
 		const color = inheritedColor ?? this.rng.pick(this.traits.palette.colors);
+
+		const startingRadius =
+			type === "filament" ? radius : radius * this.rng.range(0.52, 0.64);
 
 		return {
 			id: this.nextOrganismId++,
@@ -250,6 +298,7 @@ export class Renderer {
 			x,
 			y,
 
+			colonyIndex,
 			/*
 			 * Slow movement.
 			 */
@@ -257,13 +306,14 @@ export class Renderer {
 
 			vy: this.rng.range(-0.018, 0.018),
 
-			radius,
+			radius: startingRadius,
 
 			/*
 			 * Organisms repeatedly grow
 			 * until reaching this size.
 			 */
-			maxRadius: radius * this.rng.range(2.2, 3.8),
+			maxRadius:
+				type === "filament" ? radius : radius * this.rng.range(1.6, 1.85),
 
 			length:
 				type === "capsule" || type === "filament"
@@ -272,7 +322,10 @@ export class Renderer {
 
 			angle: this.rng.range(0, Math.PI * 2),
 
-			angularVelocity: this.rng.range(-0.002, 0.002) * metabolism,
+			angularVelocity:
+				type === "filament"
+					? 0
+					: this.rng.range(-0.00065, 0.00065) * metabolism,
 
 			color,
 
@@ -283,7 +336,8 @@ export class Renderer {
 			/*
 			 * This controls actual growth.
 			 */
-			growthSpeed: this.rng.range(0.015, 0.035) * metabolism,
+			growthSpeed:
+				type === "filament" ? 0 : this.rng.range(0.06, 0.095) * metabolism,
 
 			wobble: this.rng.range(0.2, 0.7),
 
@@ -292,9 +346,12 @@ export class Renderer {
 			/*
 			 * Long lifespan.
 			 */
-			lifespan: this.rng.range(80, 180),
+			lifespan:
+				type === "filament" ? this.rng.range(70, 120) : this.rng.range(45, 85),
 
 			generation,
+
+			reproductive: reproductiveOverride ?? reproductive,
 
 			type,
 
@@ -302,11 +359,18 @@ export class Renderer {
 
 			irregularity: this.rng.range(0.08, 0.28),
 
+			distanceTravelled: 0,
+			maturityAge: type === "filament" ? Infinity : this.rng.range(10, 18),
+			reproductionDistance:
+				type === "filament" ? Infinity : this.rng.range(90, 150),
+			reproductionCount: 0,
+
 			/*
 			 * Yeast budding.
 			 */
 			budding: type === "cell" ? this.rng.range(0, 1) : 0,
 
+			divisionCooldown: 0,
 			alive: true,
 		};
 	}
@@ -316,13 +380,12 @@ export class Renderer {
 	// =========================================================
 
 	private updateOrganisms(delta: number) {
-		/*
-		 * Work on a copy because organisms
-		 * can divide while we're iterating.
-		 */
 		const current = [...this.organisms];
 
 		for (const organism of current) {
+			if (organism.divisionCooldown > 0) {
+				organism.divisionCooldown -= delta;
+			}
 			if (!organism.alive) {
 				continue;
 			}
@@ -330,146 +393,135 @@ export class Renderer {
 			organism.age += delta;
 
 			/*
-			 * -----------------------------------------------------
-			 * 1. BIOLOGICAL PULSE
-			 * -----------------------------------------------------
-			 *
-			 * Every organism continuously changes
-			 * size instead of remaining static.
+			 * Calm, slightly irregular Brownian-style movement.
+			 * Speed changes are gradual, so there is no sudden
+			 * acceleration across the canvas.
 			 */
-			const pulse =
-				1 +
-				Math.sin(this.elapsed * organism.pulseSpeed + organism.phase) * 0.035;
-
-			/*
-			 * -----------------------------------------------------
-			 * 2. SLOW DRIFT
-			 * -----------------------------------------------------
-			 */
-
 			const drift = this.elapsed * organism.wobble + organism.phase;
 
-			organism.vx += Math.cos(drift) * 0.0008 * delta;
+			organism.vx += Math.cos(drift) * 0.00018 * delta;
 
-			organism.vy += Math.sin(drift * 0.73) * 0.0008 * delta;
+			organism.vy += Math.sin(drift * 0.73) * 0.00018 * delta;
 
-			organism.vx *= 0.992;
+			/*
+			 * Keep the organism within its own ecological colony.
+			 * Organisms can explore roughly the full colony radius,
+			 * but are gently pulled back when they drift beyond it.
+			 */
+			if (this.colonies.length === 0) {
+				continue;
+			}
 
-			organism.vy *= 0.992;
+			const colonyIndex = Math.max(
+				0,
+				Math.min(this.colonies.length - 1, organism.colonyIndex ?? 0),
+			);
+			const colony = this.colonies[colonyIndex];
+
+			const homeDx = colony.x - organism.x;
+			const homeDy = colony.y - organism.y;
+
+			const homeDistance = Math.sqrt(homeDx * homeDx + homeDy * homeDy);
+
+			const territoryRadius = colony.radius * 1.0;
+
+			if (homeDistance > territoryRadius * 0.78) {
+				const strength =
+					0.00032 *
+					Math.min(
+						1,
+						(homeDistance - territoryRadius * 0.78) /
+							Math.max(1, territoryRadius * 0.22),
+					);
+
+				organism.vx += (homeDx / Math.max(1, homeDistance)) * strength * delta;
+
+				organism.vy += (homeDy / Math.max(1, homeDistance)) * strength * delta;
+			}
+
+			organism.vx *= 0.994;
+			organism.vy *= 0.994;
+
+			const speed = Math.sqrt(
+				organism.vx * organism.vx + organism.vy * organism.vy,
+			);
+
+			const maxSpeed = 0.022;
+
+			if (speed > maxSpeed) {
+				const scale = maxSpeed / speed;
+				organism.vx *= scale;
+				organism.vy *= scale;
+			}
+
+			const oldX = organism.x;
+			const oldY = organism.y;
 
 			organism.x += organism.vx * 30;
-
 			organism.y += organism.vy * 30;
 
+			const movedX = organism.x - oldX;
+			const movedY = organism.y - oldY;
+
+			organism.distanceTravelled += Math.sqrt(
+				movedX * movedX + movedY * movedY,
+			);
+
 			/*
-			 * -----------------------------------------------------
-			 * 3. ROTATION
-			 * -----------------------------------------------------
+			 * Slow growth. It stops at a modest size.
 			 */
-
-			organism.angle += organism.angularVelocity * 30;
-
-			/*
-			 * -----------------------------------------------------
-			 * 4. ACTUAL GROWTH
-			 * -----------------------------------------------------
-			 */
-
-			organism.radius += organism.growthSpeed * delta * 0.8;
+			organism.radius = Math.min(
+				organism.maxRadius,
+				organism.radius + organism.growthSpeed * delta,
+			);
 
 			if (organism.type === "capsule" || organism.type === "filament") {
-				organism.length += organism.growthSpeed * delta * 1.2;
+				organism.length = Math.min(
+					organism.length + organism.growthSpeed * delta * 0.8,
+					organism.maxRadius * 3.2,
+				);
 			}
 
 			/*
-			 * -----------------------------------------------------
-			 * 5. YEAST BUDDING
-			 * -----------------------------------------------------
+			 * Rare biological reproduction:
+			 * only a minority can reproduce, and they need
+			 * both maturity and substantial movement first.
 			 */
+			if (
+				organism.reproductive &&
+				organism.divisionCooldown <= 0 &&
+				organism.age >= organism.maturityAge &&
+				organism.distanceTravelled >= organism.reproductionDistance &&
+				organism.reproductionCount < 2
+			) {
+				const success = this.rng.next() < 0.55;
 
-			if (organism.type === "cell") {
-				organism.budding += delta * 0.004;
-
-				if (organism.budding > 1) {
-					organism.budding = 0;
-
-					this.createBud(organism);
+				if (success) {
+					this.divide(organism);
+					organism.reproductionCount += 1;
+					organism.distanceTravelled = 0;
+					continue;
 				}
+
+				organism.reproductionDistance += this.rng.range(70, 130);
 			}
 
 			/*
-			 * -----------------------------------------------------
-			 * 6. DIVISION
-			 * -----------------------------------------------------
+			 * Natural death. Most organisms die without ever
+			 * reproducing.
 			 */
-
-			if (organism.radius >= organism.maxRadius) {
-				this.divide(organism);
-			}
-
-			/*
-			 * -----------------------------------------------------
-			 * 7. DEATH / RECYCLING
-			 * -----------------------------------------------------
-			 */
-
 			if (organism.age > organism.lifespan) {
 				organism.alive = false;
 			}
 
-			/*
-			 * Keep inside canvas.
-			 */
-			this.keepInside(organism);
+			this.keepInsideColony(organism);
 		}
 
-		/*
-		 * Remove dead organisms.
-		 */
 		this.organisms = this.organisms.filter((organism) => organism.alive);
 
-		/*
-		 * Prevent runaway population.
-		 */
 		if (this.organisms.length > MAX_ORGANISMS) {
 			this.organisms.splice(MAX_ORGANISMS);
 		}
-	}
-
-	// =========================================================
-	// BUDDING
-	// =========================================================
-
-	private createBud(parent: Organism) {
-		if (this.organisms.length >= MAX_ORGANISMS) {
-			return;
-		}
-
-		const angle = parent.phase + this.elapsed * 0.2;
-
-		const distance = parent.radius * 1.4;
-
-		const child = this.createOrganism(
-			parent.x + Math.cos(angle) * distance,
-
-			parent.y + Math.sin(angle) * distance,
-
-			parent.generation + 1,
-
-			"cell",
-
-			parent.color,
-		);
-
-		child.radius *= 0.45;
-
-		child.maxRadius = parent.maxRadius * 0.8;
-
-		child.vx += Math.cos(angle) * 0.015;
-
-		child.vy += Math.sin(angle) * 0.015;
-
-		this.organisms.push(child);
 	}
 
 	// =========================================================
@@ -477,57 +529,69 @@ export class Renderer {
 	// =========================================================
 
 	private divide(parent: Organism) {
-		if (this.organisms.length >= MAX_ORGANISMS - 2) {
-			parent.radius *= 0.65;
+		if (parent.type === "filament" || !parent.reproductive) {
+			return;
+		}
 
+		if (this.organisms.length >= MAX_ORGANISMS - 2) {
+			parent.reproductionDistance += 60;
 			return;
 		}
 
 		const angle = this.rng.range(0, Math.PI * 2);
 
-		const distance = parent.radius * 1.6;
+		/*
+		 * Small separation. The daughter organisms begin close
+		 * to the parent and then drift apart naturally.
+		 */
+		const distance = Math.max(4, parent.radius * 1.25);
 
 		const childA = this.createOrganism(
 			parent.x + Math.cos(angle) * distance,
-
 			parent.y + Math.sin(angle) * distance,
-
 			parent.generation + 1,
-
 			parent.type,
-
 			parent.color,
+			parent.colonyIndex,
+			this.rng.next() < 0.2,
 		);
 
 		const childB = this.createOrganism(
 			parent.x - Math.cos(angle) * distance,
-
 			parent.y - Math.sin(angle) * distance,
-
 			parent.generation + 1,
-
 			parent.type,
-
-			parent.color,
+			this.rng.next() < 0.35
+				? parent.color
+				: this.rng.pick(this.traits.palette.colors),
+			parent.colonyIndex,
+			this.rng.next() < 0.2,
 		);
 
-		childA.radius *= 0.62;
+		childA.radius = Math.max(2.4, childA.radius * 0.55);
+		childB.radius = Math.max(2.4, childB.radius * 0.55);
 
-		childB.radius *= 0.62;
+		childA.length *= 0.78;
+		childB.length *= 0.78;
 
-		childA.length *= 0.75;
+		/*
+		 * Very small initial push. No explosive "go away".
+		 */
+		const separationSpeed = 0.0025;
 
-		childB.length *= 0.75;
+		childA.vx += Math.cos(angle) * separationSpeed;
 
-		childA.vx += Math.cos(angle) * 0.02;
+		childA.vy += Math.sin(angle) * separationSpeed;
 
-		childA.vy += Math.sin(angle) * 0.02;
+		childB.vx -= Math.cos(angle) * separationSpeed;
 
-		childB.vx -= Math.cos(angle) * 0.02;
+		childB.vy -= Math.sin(angle) * separationSpeed;
 
-		childB.vy -= Math.sin(angle) * 0.02;
-
-		parent.alive = false;
+		parent.reproductionCount += 1;
+		parent.alive = true;
+		parent.radius *= 0.62;
+		parent.age = Math.max(0, parent.age * 0.22);
+		parent.divisionCooldown = 18;
 
 		this.organisms.push(childA, childB);
 	}
@@ -594,31 +658,48 @@ export class Renderer {
 	// BOUNDARY
 	// =========================================================
 
-	private keepInside(organism: Organism) {
-		const margin = Math.max(organism.radius, organism.length / 2);
+	private keepInsideColony(organism: Organism) {
+		const colony = this.colonies[organism.colonyIndex % this.colonies.length];
 
-		if (organism.x < margin) {
-			organism.x = margin;
+		const dx = organism.x - colony.x;
+		const dy = organism.y - colony.y;
 
-			organism.vx = Math.abs(organism.vx);
+		const distance = Math.sqrt(dx * dx + dy * dy);
+
+		/*
+		 * 50–60% of the colony radius is the intended living
+		 * territory. A soft boundary feels more biological than
+		 * a rectangular canvas collision.
+		 */
+		const territoryRadius = colony.radius * 1.0;
+
+		if (distance <= territoryRadius) {
+			return;
 		}
 
-		if (organism.x > this.canvas.width - margin) {
-			organism.x = this.canvas.width - margin;
+		const nx = distance > 0 ? dx / distance : 0;
 
-			organism.vx = -Math.abs(organism.vx);
-		}
+		const ny = distance > 0 ? dy / distance : 0;
 
-		if (organism.y < margin) {
-			organism.y = margin;
+		const excess = Math.min(
+			1,
+			(distance - territoryRadius) / Math.max(1, territoryRadius * 0.2),
+		);
 
-			organism.vy = Math.abs(organism.vy);
-		}
+		/*
+		 * Turn inward gently instead of snapping or bouncing.
+		 */
+		organism.vx -= nx * 0.0018 * excess;
 
-		if (organism.y > this.canvas.height - margin) {
-			organism.y = this.canvas.height - margin;
+		organism.vy -= ny * 0.0018 * excess;
 
-			organism.vy = -Math.abs(organism.vy);
+		/*
+		 * Only an extreme numerical escape gets clamped.
+		 */
+		if (distance > territoryRadius * 1.12) {
+			organism.x = colony.x + nx * territoryRadius;
+
+			organism.y = colony.y + ny * territoryRadius;
 		}
 	}
 
