@@ -1,7 +1,7 @@
 {
   "name": "Fermented Culture #027",
   "description": "A living generative ecosystem inspired by microorganisms inhabiting fermented fruit. Every specimen is generated from a unique biological combination and rendered through an evolving microscopic simulation.",
-  "image": "ipfs://REPLACE_AFTER_UPLOAD/27.html",
+  "image": "https://microbes-vert.vercel.app/thumbnails/27.png",
   "animation_url": "https://microbes-vert.vercel.app/?tokenId=27",
   "tokenId": 27,
   "artSeed": 1197721507,
